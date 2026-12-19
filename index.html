@@ -132,15 +132,15 @@ footer { flex: none; padding: 8px 16px; font-size: .78rem; color: var(--muted); 
 
 <main>
   <section class="panel active" id="panel-market" role="tabpanel">
-    <div class="bar"><b>PoeStash 通货行情</b><span class="hint" id="market-hint">经本地代理嵌入（127.0.0.1:8790）</span><span class="spacer"></span><span id="proxy-status">检测中…</span></div>
-    <iframe id="frame-market" title="PoeStash 通货行情" loading="lazy" src="about:blank"></iframe>
+    <div class="bar"><b id="market-title">PoeStash 通货行情</b><span class="hint" id="market-hint">经本地代理嵌入（127.0.0.1:8790）</span><span class="spacer"></span><span id="proxy-status">检测中…</span></div>
+    <iframe id="frame-market" title="通货行情" loading="lazy" src="about:blank"></iframe>
     <div class="notice" id="notice-market">
       <b id="notice-market-title">本地代理未运行</b><br>
-      <span id="notice-market-body">通货行情需要本机代理（127.0.0.1:8790）转发并去掉禁止嵌入的响应头。<br>
+      <span id="notice-market-body">本地版通货行情需要本机代理（127.0.0.1:8790）转发并去掉禁止嵌入的响应头。<br>
       请运行 <code>deploy\start_poestash_proxy.ps1</code> 后点「重新检测」。</span>
       <div style="margin-top:10px">
         <button type="button" class="btn-retry" id="notice-retry" onclick="location.reload()">重新检测</button>
-        <a class="btn-retry" id="notice-open" href="https://www.poestash.com/zh/poe2/market/currency" target="_blank" rel="noopener" style="display:none;margin-left:8px">新窗口打开 poestash 行情</a>
+        <a class="btn-retry" id="notice-open" href="https://poe2scout.com/poe2/conquerors/exchange" target="_blank" rel="noopener" style="display:none;margin-left:8px">新窗口打开 poe2scout 行情</a>
       </div>
     </div>
   </section>
@@ -177,7 +177,7 @@ footer { flex: none; padding: 8px 16px; font-size: .78rem; color: var(--muted); 
     </div>
   </section>
 </main>
-<footer>本地聚合导航页 · 通货：www.poestash.com · 做装：poe2.site · 地图：剧情开荒攻略_1-6章</footer>
+<footer>聚合导航页 · 通货行情：本地走 poestash 代理，公网走 poe2scout · 做装：poe2.site · 地图：剧情开荒攻略_1-6章</footer>
 
 <script>
 const tabs = Array.from(document.querySelectorAll('.tabs button'));
@@ -186,13 +186,14 @@ const links = {
   market: 'http://127.0.0.1:8790/zh/poe2/market/currency',
   craft: 'https://poe2.site/',
   guide: 'guide.html',
-  marketExt: 'https://www.poestash.com/zh/poe2/market/currency',
+  // Public (GitHub Pages) build has no local proxy; poe2scout allows framing and needs no local proxy.
+  marketPublic: 'https://poe2scout.com/poe2/conquerors/exchange',
 };
 const openLink = document.getElementById('open-here');
 
 let currentTab = 'market';
 function marketLink() {
-  return (marketStarted && isLocalHost) ? links.market : links.marketExt;
+  return marketMode === 'local' ? links.market : links.marketPublic;
 }
 function select(name) {
   currentTab = name;
@@ -206,9 +207,12 @@ function select(name) {
 }
 tabs.forEach(t => t.addEventListener('click', () => select(t.dataset.panel)));
 
-/* ---------- 通货行情：本地代理检测 ---------- */
+/* ---------- 通货行情：本地代理优先，否则公网可用源（poe2scout，可 iframe） ---------- */
 const isLocalHost = /^(localhost|127\.0\.0\.1|\[::1\])$/i.test(location.hostname);
 let marketStarted = false;
+let marketMode = 'public';
+const marketTitleEl = document.getElementById('market-title');
+const marketHintEl = document.getElementById('market-hint');
 async function detectProxy() {
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), 4000);
@@ -223,31 +227,33 @@ async function detectProxy() {
 }
 async function ensureMarket() {
   if (marketStarted) return;
+  marketStarted = true;
+  // Local mode only makes sense when the page itself is opened on localhost.
   const ok = isLocalHost ? await detectProxy() : false;
   const statusEl = document.getElementById('proxy-status');
+  statusEl.textContent = '检测中…';
+  statusEl.className = '';
   const notice = document.getElementById('notice-market');
+  notice.classList.remove('show');
   if (ok) {
+    marketMode = 'local';
     statusEl.textContent = '代理在线';
     statusEl.className = 'ok';
-    notice.classList.remove('show');
-    document.getElementById('frame-market').src = links.market;
-    marketStarted = true;
-    if (currentTab === 'market') openLink.href = marketLink();
+    marketTitleEl.textContent = 'PoeStash 通货行情';
+    marketHintEl.textContent = '经本地代理嵌入（127.0.0.1:8790）';
+    document.getElementById('frame-market').title = 'PoeStash 通货行情';
   } else {
-    statusEl.textContent = isLocalHost ? '代理离线' : '公网版：外链';
-    statusEl.className = isLocalHost ? 'bad' : '';
-    if (isLocalHost) {
-      notice.classList.add('show');
-    } else {
-      // 公网托管版拿不到本机 127.0.0.1 代理：改为外链打开。
-      document.getElementById('notice-market-title').textContent = '公网页面不包含本地代理';
-      document.getElementById('notice-market-body').innerHTML = '通货行情需要本机代理（127.0.0.1:8790）转发才能内嵌；本页为公网静态版，请点下方按钮在新窗口打开 poestash 行情页。';
-      document.getElementById('notice-retry').style.display = 'none';
-      document.getElementById('notice-open').style.display = 'inline-block';
-      document.getElementById('market-hint').textContent = '公网静态版：外链打开';
-      notice.classList.add('show');
-    }
+    marketMode = 'public';
+    statusEl.textContent = isLocalHost ? '代理离线 · 改用 poe2scout' : '公网内嵌 poe2scout';
+    statusEl.className = isLocalHost ? 'bad' : 'ok';
+    marketTitleEl.textContent = 'poe2scout 通货行情';
+    marketHintEl.textContent = isLocalHost
+      ? '本地代理离线，已改用可内嵌的 poe2scout（Conquerors of Wraeclast）'
+      : 'poe2scout（Conquerors of Wraeclast）· 无需本机代理';
+    document.getElementById('frame-market').title = 'poe2scout 通货行情';
   }
+  document.getElementById('frame-market').src = marketLink();
+  document.getElementById('open-here').href = marketLink();
 }
 
 /* ---------- 剧情地图：攻略 iframe 访问 ---------- */
