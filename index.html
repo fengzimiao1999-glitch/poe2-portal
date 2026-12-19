@@ -1,0 +1,654 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>流放之路 2 · 导航</title>
+<style>
+:root {
+  --bg: #10100f;
+  --surface: #1c1916;
+  --inset: #24201b;
+  --line: #40372b;
+  --text: #efe7d9;
+  --muted: #bcb0a0;
+  --gold: #ecc68a;
+  --gold-pale: #f7d8a5;
+  --jade: #b0c9a8;
+  --danger: #edb195;
+  --topbar: 62px;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  font-family: "Segoe UI", "Microsoft YaHei UI", "PingFang SC", system-ui, sans-serif;
+  color: var(--text);
+  background: radial-gradient(ellipse at 50% -10rem, #4e3324 0, transparent 47rem), var(--bg);
+  display: flex; flex-direction: column;
+}
+header.topbar {
+  height: var(--topbar); flex: none; display: flex; align-items: center; gap: 14px;
+  padding: 0 18px; border-bottom: 1px solid var(--line); background: #141210e6;
+  backdrop-filter: blur(6px);
+}
+.brand { display: flex; align-items: center; gap: 10px; color: #dbc09b; font-weight: 700; letter-spacing: .06em; }
+.emblem { width: 15px; height: 15px; border: 1px solid #b18d5c; transform: rotate(45deg); position: relative; }
+.emblem::after { content: ""; position: absolute; inset: 3px; background: var(--gold); box-shadow: 0 0 9px #c78e4080; }
+.tabs { display: flex; gap: 8px; margin-left: 10px; }
+.tabs button {
+  font: inherit; font-size: .9rem; font-weight: 700; cursor: pointer; color: var(--text);
+  padding: 8px 14px; border-radius: 5px; border: 1px solid var(--line);
+  background: linear-gradient(180deg, #2e2720, #211d18);
+}
+.tabs button:hover { background: #352a1f; border-color: #9d7447; }
+.tabs button[aria-selected="true"] { color: #21160b; background: linear-gradient(180deg, #f2cd93, #cc9c59); border-color: #e7bd82; }
+.spacer { flex: 1; }
+.newtab { color: var(--gold-pale); text-decoration: none; font-size: .85rem; border: 1px solid var(--line); padding: 7px 12px; border-radius: 5px; }
+.newtab:hover { border-color: #9d7447; background: #352a1f; }
+main { flex: 1; min-height: 0; position: relative; }
+.panel { position: absolute; inset: 0; display: none; flex-direction: column; }
+.panel.active { display: flex; }
+.panel .bar {
+  flex: none; display: flex; align-items: center; gap: 10px; padding: 8px 16px;
+  border-bottom: 1px solid var(--line); background: #141210cc; font-size: .82rem; color: var(--muted);
+}
+.panel .bar b { color: var(--text); }
+.panel .bar .ok { color: var(--jade); }
+.panel .bar .bad { color: var(--danger); }
+.bar-tools { display: flex; align-items: center; gap: 6px; }
+.tool-btn {
+  font: inherit; font-size: .8rem; cursor: pointer; color: var(--text);
+  padding: 5px 10px; border-radius: 5px; border: 1px solid var(--line);
+  background: linear-gradient(180deg, #2e2720, #211d18);
+}
+.tool-btn:hover { background: #352a1f; border-color: #9d7447; }
+.tool-btn[aria-pressed="true"] { color: #21160b; background: linear-gradient(180deg, #f2cd93, #cc9c59); border-color: #e7bd82; }
+.panel iframe { flex: 1; width: 100%; border: 0; background: #0d0c0b; }
+.guide-wrap { position: relative; flex: 1; min-height: 0; display: flex; }
+.guide-wrap iframe { flex: 1; width: 100%; height: 100%; border: 0; background: #0d0c0b; }
+/* The doodle canvas only covers the guide's terrain-map frame (positioned by JS). */
+#doodle-canvas {
+  position: absolute; left: 0; top: 0; width: 0; height: 0;
+  display: none; touch-action: none; cursor: crosshair;
+}
+body.doodle-on #doodle-canvas { display: block; }
+body.doodle-on #doodle-canvas.is-hidden { display: none; }
+.doodle-tools {
+  position: absolute; left: 50%; top: 10px; transform: translateX(-50%);
+  display: none; align-items: center; gap: 8px; padding: 7px 10px;
+  border: 1px solid var(--line); border-radius: 8px; background: #1c1916f2;
+  box-shadow: 0 8px 24px #0008; z-index: 3; white-space: nowrap;
+}
+body.doodle-on .doodle-tools { display: flex; }
+.swatch {
+  width: 20px; height: 20px; border-radius: 50%; border: 2px solid #ffffff33;
+  padding: 0; cursor: pointer;
+}
+.swatch[aria-pressed="true"] { border-color: #fff; box-shadow: 0 0 0 2px #000; }
+.doodle-tools input[type="range"] { width: 78px; accent-color: #e9b87c; }
+.doodle-tools .tool-btn { padding: 4px 9px; font-size: .78rem; }
+.doodle-hint {
+  position: absolute; left: 12px; top: 10px; display: none; z-index: 3;
+  font-size: .76rem; color: var(--muted); background: #1c1916e6;
+  border: 1px solid var(--line); border-radius: 6px; padding: 4px 9px;
+  max-width: min(46%, 340px);
+}
+body.doodle-on .doodle-hint { display: block; }
+/* Guide fullscreen: hide the portal chrome and let the guide panel fill the window. */
+body.guide-fullscreen header.topbar,
+body.guide-fullscreen footer { display: none; }
+body.guide-fullscreen main { position: fixed; inset: 0; z-index: 100; }
+.notice {
+  position: absolute; left: 50%; top: 44%; transform: translate(-50%, -50%);
+  max-width: 520px; padding: 18px 22px; border: 1px solid var(--line); border-radius: 8px;
+  background: var(--surface); color: var(--muted); display: none; line-height: 1.7; font-size: .9rem;
+}
+.notice.show { display: block; }
+.notice b { color: var(--text); }
+.notice .btn-retry { font: inherit; font-size: .85rem; padding: 5px 10px; border-radius: 5px; border: 1px solid var(--line); background: #2e2720; color: var(--text); cursor: pointer; text-decoration: none; }
+code { background: var(--inset); padding: 2px 6px; border-radius: 4px; color: var(--gold-pale); }
+footer { flex: none; padding: 8px 16px; font-size: .78rem; color: var(--muted); border-top: 1px solid var(--line); }
+@media (max-width: 760px) {
+  header.topbar { height: auto; flex-wrap: wrap; padding: 8px 12px; }
+  .tabs { margin-left: 0; order: 3; width: 100%; overflow-x: auto; }
+  .newtab { display: none; }
+  .doodle-tools { max-width: calc(100% - 20px); overflow-x: auto; }
+  .doodle-hint { display: none !important; }
+}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><span class="emblem"></span>流放之路 2 · 导航</div>
+  <nav class="tabs" role="tablist">
+    <button type="button" role="tab" aria-selected="true" data-panel="market">通货行情</button>
+    <button type="button" role="tab" aria-selected="false" data-panel="craft">做装模拟器</button>
+    <button type="button" role="tab" aria-selected="false" data-panel="guide">剧情地图</button>
+  </nav>
+  <span class="spacer"></span>
+  <a class="newtab" id="open-here" href="#" target="_blank" rel="noopener">新窗口打开</a>
+</header>
+
+<main>
+  <section class="panel active" id="panel-market" role="tabpanel">
+    <div class="bar"><b>PoeStash 通货行情</b><span class="hint" id="market-hint">经本地代理嵌入（127.0.0.1:8790）</span><span class="spacer"></span><span id="proxy-status">检测中…</span></div>
+    <iframe id="frame-market" title="PoeStash 通货行情" loading="lazy" src="about:blank"></iframe>
+    <div class="notice" id="notice-market">
+      <b id="notice-market-title">本地代理未运行</b><br>
+      <span id="notice-market-body">通货行情需要本机代理（127.0.0.1:8790）转发并去掉禁止嵌入的响应头。<br>
+      请运行 <code>deploy\start_poestash_proxy.ps1</code> 后点「重新检测」。</span>
+      <div style="margin-top:10px">
+        <button type="button" class="btn-retry" id="notice-retry" onclick="location.reload()">重新检测</button>
+        <a class="btn-retry" id="notice-open" href="https://www.poestash.com/zh/poe2/market/currency" target="_blank" rel="noopener" style="display:none;margin-left:8px">新窗口打开 poestash 行情</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel" id="panel-craft" role="tabpanel">
+    <div class="bar"><b>PoE2 做装模拟器</b><span class="hint">poe2.site</span></div>
+    <iframe id="frame-craft" title="PoE2 做装模拟器" loading="lazy" src="https://poe2.site/"></iframe>
+  </section>
+
+  <section class="panel" id="panel-guide" role="tabpanel">
+    <div class="bar">
+      <b>剧情开荒攻略 · 1-6 章</b><span class="hint" id="guide-hint">站内页面 guide.html</span>
+      <span class="spacer"></span>
+      <div class="bar-tools">
+        <button type="button" class="tool-btn" id="btn-doodle" aria-pressed="false" title="仅在地形图范围内涂鸦标记">✎ 涂鸦</button>
+        <button type="button" class="tool-btn" id="btn-map-fill" aria-pressed="false" title="让地形图铺满当前页面">⤢ 铺满地图</button>
+        <button type="button" class="tool-btn" id="btn-guide-fullscreen" aria-pressed="false" title="全屏显示剧情地图">⛶ 全屏</button>
+      </div>
+    </div>
+    <div class="guide-wrap" id="guide-wrap">
+      <iframe id="frame-guide" title="剧情开荒攻略" loading="lazy" src="guide.html" allow="fullscreen" allowfullscreen></iframe>
+      <canvas id="doodle-canvas" aria-label="涂鸦画布"></canvas>
+      <div class="doodle-tools" id="doodle-tools" role="toolbar" aria-label="涂鸦工具">
+        <button type="button" class="swatch" data-color="#ffd166" style="background:#ffd166" aria-pressed="true" title="金色"></button>
+        <button type="button" class="swatch" data-color="#ff5d5d" style="background:#ff5d5d" aria-pressed="false" title="红色"></button>
+        <button type="button" class="swatch" data-color="#59d8ff" style="background:#59d8ff" aria-pressed="false" title="青色"></button>
+        <button type="button" class="swatch" data-color="#ffffff" style="background:#ffffff" aria-pressed="false" title="白色"></button>
+        <input type="range" id="doodle-size" min="2" max="16" step="1" value="4" aria-label="笔刷粗细">
+        <button type="button" class="tool-btn" id="doodle-eraser" aria-pressed="false">橡皮</button>
+        <button type="button" class="tool-btn" id="doodle-undo">撤销</button>
+        <button type="button" class="tool-btn" id="doodle-clear">清空</button>
+      </div>
+      <div class="doodle-hint" id="doodle-hint">涂鸦仅在「地形图」范围内生效；退出涂鸦后地图恢复点击</div>
+    </div>
+  </section>
+</main>
+<footer>本地聚合导航页 · 通货：www.poestash.com · 做装：poe2.site · 地图：剧情开荒攻略_1-6章</footer>
+
+<script>
+const tabs = Array.from(document.querySelectorAll('.tabs button'));
+const panels = { market: 'panel-market', craft: 'panel-craft', guide: 'panel-guide' };
+const links = {
+  market: 'http://127.0.0.1:8790/zh/poe2/market/currency',
+  craft: 'https://poe2.site/',
+  guide: 'guide.html',
+  marketExt: 'https://www.poestash.com/zh/poe2/market/currency',
+};
+const openLink = document.getElementById('open-here');
+
+let currentTab = 'market';
+function marketLink() {
+  return (marketStarted && isLocalHost) ? links.market : links.marketExt;
+}
+function select(name) {
+  currentTab = name;
+  tabs.forEach(t => t.setAttribute('aria-selected', String(t.dataset.panel === name)));
+  Object.entries(panels).forEach(([key, id]) => {
+    document.getElementById(id).classList.toggle('active', key === name);
+  });
+  openLink.href = name === 'market' ? marketLink() : links[name];
+  if (name === 'market') ensureMarket();
+  if (name === 'guide' && doodleOn) syncCanvasToMap();
+}
+tabs.forEach(t => t.addEventListener('click', () => select(t.dataset.panel)));
+
+/* ---------- 通货行情：本地代理检测 ---------- */
+const isLocalHost = /^(localhost|127\.0\.0\.1|\[::1\])$/i.test(location.hostname);
+let marketStarted = false;
+async function detectProxy() {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 4000);
+  try {
+    const r = await fetch('http://127.0.0.1:8790/__health', { signal: ctl.signal, cache: 'no-store' });
+    clearTimeout(timer);
+    return r.ok;
+  } catch (e) {
+    clearTimeout(timer);
+    return false;
+  }
+}
+async function ensureMarket() {
+  if (marketStarted) return;
+  const ok = isLocalHost ? await detectProxy() : false;
+  const statusEl = document.getElementById('proxy-status');
+  const notice = document.getElementById('notice-market');
+  if (ok) {
+    statusEl.textContent = '代理在线';
+    statusEl.className = 'ok';
+    notice.classList.remove('show');
+    document.getElementById('frame-market').src = links.market;
+    marketStarted = true;
+    if (currentTab === 'market') openLink.href = marketLink();
+  } else {
+    statusEl.textContent = isLocalHost ? '代理离线' : '公网版：外链';
+    statusEl.className = isLocalHost ? 'bad' : '';
+    if (isLocalHost) {
+      notice.classList.add('show');
+    } else {
+      // 公网托管版拿不到本机 127.0.0.1 代理：改为外链打开。
+      document.getElementById('notice-market-title').textContent = '公网页面不包含本地代理';
+      document.getElementById('notice-market-body').innerHTML = '通货行情需要本机代理（127.0.0.1:8790）转发才能内嵌；本页为公网静态版，请点下方按钮在新窗口打开 poestash 行情页。';
+      document.getElementById('notice-retry').style.display = 'none';
+      document.getElementById('notice-open').style.display = 'inline-block';
+      document.getElementById('market-hint').textContent = '公网静态版：外链打开';
+      notice.classList.add('show');
+    }
+  }
+}
+
+/* ---------- 剧情地图：攻略 iframe 访问 ---------- */
+const guidePanel = document.getElementById('panel-guide');
+const guideFrame = document.getElementById('frame-guide');
+const guideHintEl = document.getElementById('guide-hint');
+const fsBtn = document.getElementById('btn-guide-fullscreen');
+const doodleBtn = document.getElementById('btn-doodle');
+const fillBtn = document.getElementById('btn-map-fill');
+let guideHintTimer = 0;
+function guideHint(text) {
+  if (!guideHintEl) return;
+  const base = '站内页面 guide.html';
+  guideHintEl.textContent = text || base;
+  clearTimeout(guideHintTimer);
+  if (text) guideHintTimer = setTimeout(() => { guideHintEl.textContent = base; }, 2600);
+}
+function guideDoc() {
+  try { return guideFrame.contentDocument || null; } catch (_) { return null; }
+}
+function guideReady(doc) {
+  return !!(doc && doc.querySelector('.workspace'));
+}
+
+/* ---------- 剧情地图：全屏（iframe 铺满浏览器窗口） ---------- */
+function syncFs() {
+  const on = document.body.classList.contains('guide-fullscreen');
+  fsBtn.setAttribute('aria-pressed', String(on));
+  fsBtn.textContent = on ? '⛶ 退出全屏' : '⛶ 全屏';
+}
+async function toggleGuideFullscreen() {
+  if (!document.body.classList.contains('guide-fullscreen')) {
+    document.body.classList.add('guide-fullscreen');
+    try {
+      if (document.fullscreenEnabled && guidePanel.requestFullscreen && document.fullscreenElement !== guidePanel) {
+        await guidePanel.requestFullscreen();
+      }
+    } catch (_) { /* CSS 全屏兜底 */ }
+  } else {
+    document.body.classList.remove('guide-fullscreen');
+    try { if (document.fullscreenElement) await document.exitFullscreen(); } catch (_) {}
+  }
+  syncFs();
+}
+fsBtn.addEventListener('click', toggleGuideFullscreen);
+document.addEventListener('fullscreenchange', () => {
+  if (!document.fullscreenElement) {
+    document.body.classList.remove('guide-fullscreen');
+    syncFs();
+  }
+});
+
+/* ---------- 剧情地图：地形图铺满 iframe 页面 ---------- */
+const FILL_STYLE_ID = 'portal-map-fill-style';
+const FILL_CSS = `
+html.map-fill, html.map-fill body { height: 100% !important; overflow: hidden !important; }
+html.map-fill body::before { display: none !important; }
+html.map-fill .shell {
+  display: block !important; width: 100% !important; max-width: none !important;
+  height: 100dvh !important; min-height: 0 !important; padding: 0 !important; margin: 0 !important;
+}
+html.map-fill .guide-header,
+html.map-fill .foot,
+html.map-fill .rail,
+html.map-fill .task-panel,
+html.map-fill .message,
+html.map-fill .map-head,
+html.map-fill .map-tabs,
+html.map-fill .layout-help,
+html.map-fill .map-caption { display: none !important; }
+html.map-fill .workspace { display: block !important; height: 100dvh !important; min-height: 0 !important; }
+html.map-fill .map-panel {
+  position: fixed !important; inset: 0 !important; z-index: 5 !important;
+  display: flex !important; flex-direction: column !important; overflow: hidden !important;
+  border: 0 !important; border-radius: 0 !important; box-shadow: none !important;
+  background: #100f0c !important;
+}
+html.map-fill .map-panel::before { display: none !important; }
+html.map-fill .map-panel .map-body {
+  flex: 1 !important; min-height: 0 !important; display: flex !important;
+  flex-direction: column !important; padding: 0 !important; overflow: hidden !important;
+}
+html.map-fill .map-panel .map-frame {
+  flex: 1 1 auto !important; height: auto !important; min-height: 0 !important;
+  width: 100% !important; border: 0 !important; border-radius: 0 !important;
+}
+html.map-fill .map-panel .map-rotation,
+html.map-fill .map-panel .map-controls { flex: none !important; margin: 6px 10px 0 !important; }
+html.map-fill .map-panel .map-controls { margin-bottom: 10px !important; }
+/* 铺满时，点击地图弹出的放大对话框同样铺满整页（只保留地图与旋转/缩放条）。 */
+html.map-fill .backdrop[data-role="dialog"] {
+  padding: 0 !important; background: #100f0c !important; place-items: stretch !important;
+}
+html.map-fill .backdrop[data-role="dialog"] .dialog.map-dialog {
+  width: 100% !important; max-width: none !important; max-height: none !important;
+  height: 100dvh !important; margin: 0 !important; padding: 0 !important;
+  display: flex !important; flex-direction: column !important; overflow: hidden !important;
+  border: 0 !important; border-radius: 0 !important; box-shadow: none !important;
+  background: #100f0c !important;
+}
+html.map-fill .backdrop[data-role="dialog"] .dialog-head,
+html.map-fill .backdrop[data-role="dialog"] .map-head,
+html.map-fill .backdrop[data-role="dialog"] .map-caption { display: none !important; }
+html.map-fill .backdrop[data-role="dialog"] [data-role="zoom-map"] {
+  flex: 1 1 auto !important; min-height: 0 !important; display: flex !important;
+  flex-direction: column !important; overflow: hidden !important;
+}
+html.map-fill .backdrop[data-role="dialog"] .map-body {
+  flex: 1 1 auto !important; min-height: 0 !important; display: flex !important;
+  flex-direction: column !important; padding: 0 !important; overflow: hidden !important;
+}
+html.map-fill .backdrop[data-role="dialog"] .map-frame {
+  flex: 1 1 auto !important; height: auto !important; min-height: 0 !important;
+  width: 100% !important; border: 0 !important; border-radius: 0 !important;
+}
+html.map-fill .backdrop[data-role="dialog"] .map-rotation,
+html.map-fill .backdrop[data-role="dialog"] .map-controls { flex: none !important; margin: 6px 10px 0 !important; }
+html.map-fill .backdrop[data-role="dialog"] .map-controls { margin-bottom: 10px !important; }
+`;
+let mapFillOn = false;
+function ensureFillStyle(doc) {
+  if (!doc || doc.getElementById(FILL_STYLE_ID)) return;
+  const style = doc.createElement('style');
+  style.id = FILL_STYLE_ID;
+  style.textContent = FILL_CSS;
+  (doc.head || doc.documentElement).appendChild(style);
+}
+function ensureTerrainMode(doc) {
+  const panel = doc.querySelector('[data-role="map"]');
+  if (!panel) return false;
+  const btn = panel.querySelector('[data-action="map-mode"][data-value="terrain"]');
+  if (btn && btn.getAttribute('aria-pressed') !== 'true') btn.click();
+  return !!panel.querySelector('.map-frame');
+}
+function setMapFill(on) {
+  const doc = guideDoc();
+  if (on) {
+    if (!guideReady(doc)) { guideHint('攻略页尚未加载完成，请稍后再试'); return; }
+    ensureFillStyle(doc);
+    if (!ensureTerrainMode(doc)) { guideHint('当前区域暂无地形图'); return; }
+    doc.documentElement.classList.add('map-fill');
+    mapFillOn = true;
+  } else {
+    if (doc) doc.documentElement.classList.remove('map-fill');
+    mapFillOn = false;
+  }
+  fillBtn.setAttribute('aria-pressed', String(mapFillOn));
+  fillBtn.textContent = mapFillOn ? '⤢ 退出铺满' : '⤢ 铺满地图';
+  if (doodleOn) syncCanvasToMap();
+}
+fillBtn.addEventListener('click', () => setMapFill(!mapFillOn));
+
+/* ---------- Esc：依次退出全屏 / 涂鸦 / 铺满 ---------- */
+function guideDialogOpen() {
+  const doc = guideDoc();
+  if (!doc) return false;
+  const popup = doc.querySelector('[data-role="dialog"]');
+  return !!(popup && !popup.hidden && popup.querySelector('.dialog'));
+}
+let escDialogOpen = false;
+function closeGuideDialog() {
+  const doc = guideDoc();
+  if (!doc) return false;
+  const popup = doc.querySelector('[data-role="dialog"]');
+  if (!popup || popup.hidden) return false;
+  const btn = popup.querySelector('[data-action="close-dialog"]');
+  if (btn) { btn.click(); return true; }
+  popup.hidden = true;
+  popup.innerHTML = '';
+  return true;
+}
+function handleEscape(e) {
+  if (!e || e.key !== 'Escape' || e.defaultPrevented) return;
+  // 放大对话框打开时，Esc 只关闭对话框，不退出全屏/涂鸦/铺满。
+  // escDialogOpen 记录按 Esc 那一刻弹窗是否打开（焦点在 iframe 内且攻略页已处理时弹窗已关）。
+  if (escDialogOpen) {
+    escDialogOpen = false;
+    if (guideDialogOpen()) closeGuideDialog();
+    return;
+  }
+  if (guideDialogOpen()) { closeGuideDialog(); e.preventDefault(); return; }
+  if (document.body.classList.contains('guide-fullscreen')) {
+    document.body.classList.remove('guide-fullscreen');
+    try { if (document.fullscreenElement) document.exitFullscreen(); } catch (_) {}
+    syncFs();
+    e.preventDefault();
+    return;
+  }
+  if (doodleOn) { setDoodle(false); e.preventDefault(); return; }
+  if (mapFillOn) { setMapFill(false); e.preventDefault(); }
+}
+document.addEventListener('keydown', handleEscape);
+function hookGuideWindow() {
+  const win = guideFrame.contentWindow;
+  if (!win) return;
+  try {
+    if (!win.__portalHooks) {
+      win.__portalHooks = true;
+      // 捕获阶段记录 Esc 按下时是否有放大对话框（攻略页的关闭发生在冒泡阶段）。
+      win.addEventListener('keydown', e => {
+        if (e.key === 'Escape') escDialogOpen = guideDialogOpen();
+      }, true);
+      win.addEventListener('keydown', handleEscape);
+    }
+  } catch (_) { /* 跨域时忽略 */ }
+  if (mapFillOn) setMapFill(true);
+}
+guideFrame.addEventListener('load', hookGuideWindow);
+hookGuideWindow();
+
+/* ---------- 剧情地图：涂鸦（仅覆盖 .map-frame 地形图） ---------- */
+const canvas = document.getElementById('doodle-canvas');
+const wrap = document.getElementById('guide-wrap');
+const ctx = canvas.getContext('2d');
+const eraserBtn = document.getElementById('doodle-eraser');
+const sizeInput = document.getElementById('doodle-size');
+const doodleHintEl = document.getElementById('doodle-hint');
+const DOODLE_HINT_DEFAULT = '涂鸦仅在「地形图」范围内生效；退出涂鸦后地图恢复点击';
+let doodleOn = false;
+let color = '#ffd166';
+let size = 4;
+let eraser = false;
+let dpr = 1;
+let strokes = [];
+let drawing = null;
+let mapKey = '';
+let canvasW = 0;
+let canvasH = 0;
+let canvasHidden = true;
+let rafId = 0;
+
+function findMapFrame() {
+  const doc = guideDoc();
+  if (!doc) return null;
+  const frame = doc.querySelector('[data-role="map"] .map-frame');
+  if (!frame) return null;
+  const r = frame.getBoundingClientRect();
+  if (r.width < 40 || r.height < 40) return null;
+  return { frame, rect: r, doc };
+}
+
+function syncCanvasToMap() {
+  if (!doodleOn) return;
+  const found = findMapFrame();
+  if (!found) {
+    if (!canvasHidden) { canvasHidden = true; canvas.classList.add('is-hidden'); }
+    if (doodleHintEl) doodleHintEl.textContent = '未找到地形图：请先切到「地形图」视图（布局图 / 认岔路下暂不能涂鸦）';
+    canvasW = 0;
+    canvasH = 0;
+    return;
+  }
+  if (canvasHidden) {
+    canvasHidden = false;
+    canvas.classList.remove('is-hidden');
+    canvasW = 0;
+    canvasH = 0;
+    if (doodleHintEl) doodleHintEl.textContent = DOODLE_HINT_DEFAULT;
+  }
+
+  const wrapRect = wrap.getBoundingClientRect();
+  const ifrRect = guideFrame.getBoundingClientRect();
+  const r = found.rect;
+  const left = r.left + (ifrRect.left - wrapRect.left);
+  const top = r.top + (ifrRect.top - wrapRect.top);
+  const width = Math.max(1, Math.round(r.width));
+  const height = Math.max(1, Math.round(r.height));
+
+  // Clear annotations when the zone / map sample changes.
+  const doc = found.doc;
+  const zoneEl = doc.querySelector('.task-head h2');
+  const img = found.frame.querySelector('img');
+  const key = [(zoneEl ? zoneEl.textContent.trim() : ''), (img ? (img.alt || img.dataset.asset || '') : '')].join('|');
+  if (key !== mapKey) {
+    if (mapKey) { strokes = []; drawing = null; }
+    mapKey = key;
+  }
+
+  canvas.style.left = left + 'px';
+  canvas.style.top = top + 'px';
+  canvas.style.width = width + 'px';
+  canvas.style.height = height + 'px';
+
+  if (width !== canvasW || height !== canvasH) {
+    dpr = window.devicePixelRatio || 1;
+    canvasW = width;
+    canvasH = height;
+    canvas.width = Math.round(width * dpr);
+    canvas.height = Math.round(height * dpr);
+    redraw();
+  }
+}
+
+function drawStroke(s, w, h) {
+  if (!s.points.length) return;
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = s.color;
+  ctx.lineWidth = Math.max(1, s.width * (w / (s.refW || w)));
+  ctx.globalCompositeOperation = s.erase ? 'destination-out' : 'source-over';
+  ctx.beginPath();
+  ctx.moveTo(s.points[0][0] * w, s.points[0][1] * h);
+  if (s.points.length === 1) {
+    ctx.lineTo(s.points[0][0] * w + 0.01, s.points[0][1] * h + 0.01);
+  } else {
+    for (let i = 1; i < s.points.length; i++) ctx.lineTo(s.points[i][0] * w, s.points[i][1] * h);
+  }
+  ctx.stroke();
+  ctx.restore();
+}
+function redraw() {
+  if (canvasHidden) return;
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  if (!w || !h) return;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+  for (const s of strokes) drawStroke(s, w, h);
+}
+function pointFromEvent(e) {
+  const r = canvas.getBoundingClientRect();
+  return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height];
+}
+function doodleTick() {
+  if (!doodleOn) { rafId = 0; return; }
+  syncCanvasToMap();
+  rafId = requestAnimationFrame(doodleTick);
+}
+function setDoodle(on) {
+  doodleOn = on;
+  document.body.classList.toggle('doodle-on', on);
+  doodleBtn.setAttribute('aria-pressed', String(on));
+  doodleBtn.textContent = on ? '✎ 退出涂鸦' : '✎ 涂鸦';
+  if (on) {
+    // 自动切到「地形图」视图（若当前是布局图/认岔路）。
+    const doc = guideDoc();
+    if (guideReady(doc)) ensureTerrainMode(doc);
+    canvasHidden = true;
+    canvas.classList.add('is-hidden');
+    cancelAnimationFrame(rafId);
+    rafId = requestAnimationFrame(doodleTick);
+  } else {
+    if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+    drawing = null;
+    canvasW = 0;
+    canvasH = 0;
+  }
+}
+doodleBtn.addEventListener('click', () => setDoodle(!doodleOn));
+
+canvas.addEventListener('pointerdown', e => {
+  if (!doodleOn || canvasHidden) return;
+  if (e.pointerType === 'mouse' && e.button !== 0) return;
+  try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+  drawing = {
+    points: [pointFromEvent(e)],
+    color,
+    width: eraser ? Math.max(size * 3, 14) : size,
+    refW: canvasW || canvas.clientWidth,
+    erase: eraser,
+  };
+  strokes.push(drawing);
+  if (strokes.length > 800) strokes.shift();
+  redraw();
+  e.preventDefault();
+});
+canvas.addEventListener('pointermove', e => {
+  if (!doodleOn || !drawing) return;
+  const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
+  if (!evs.length) evs.push(e);
+  for (const ev of evs) drawing.points.push(pointFromEvent(ev));
+  redraw();
+  e.preventDefault();
+});
+function endDraw(e) {
+  if (drawing) {
+    drawing = null;
+    try { if (e && canvas.hasPointerCapture(e.pointerId)) canvas.releasePointerCapture(e.pointerId); } catch (_) {}
+  }
+}
+canvas.addEventListener('pointerup', endDraw);
+canvas.addEventListener('pointercancel', endDraw);
+
+document.querySelectorAll('.swatch').forEach(btn => {
+  btn.addEventListener('click', () => {
+    color = btn.dataset.color;
+    eraser = false;
+    eraserBtn.setAttribute('aria-pressed', 'false');
+    document.querySelectorAll('.swatch').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
+  });
+});
+sizeInput.addEventListener('input', () => { size = Number(sizeInput.value) || 4; });
+eraserBtn.addEventListener('click', () => {
+  eraser = !eraser;
+  eraserBtn.setAttribute('aria-pressed', String(eraser));
+});
+document.getElementById('doodle-undo').addEventListener('click', () => { strokes.pop(); redraw(); });
+document.getElementById('doodle-clear').addEventListener('click', () => { strokes = []; drawing = null; redraw(); });
+
+// Check as soon as the page loads so the market tab is ready when selected.
+ensureMarket();
+select('market');
+</script>
+</body>
+</html>
